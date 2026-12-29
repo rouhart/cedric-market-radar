@@ -325,7 +325,19 @@ function average(values) {
 }
 
 function analyze(candles) {
-  if (candles.length < 210) return null;
+  if (candles.length < 210) {
+  return {
+    signal: null,
+    price: candles.length
+      ? candles[candles.length - 1].close
+      : null,
+    time: candles.length
+      ? candles[candles.length - 1].time
+      : null,
+    candlesAvailable: candles.length,
+    partial: true
+  };
+}
 
   const closes = candles.map(c => c.close);
 
@@ -478,9 +490,9 @@ async function fetchCandles(symbol, timeframe) {
           Object.values(c).every(Number.isFinite)
         );
 
-      if (candles.length < 210) {
-      throw new Error("Historique insuffisant : " + candles.length + " bougies disponibles sur 210 nécessaires");  
-      }
+     if (candles.length === 0) {
+  throw new Error("Aucune bougie disponible");
+}
 
       return analyze(candles);
 
@@ -497,7 +509,8 @@ function summary(results) {
   const d1 = results["1d"];
   const w1 = results["1w"];
 
-  if (!h4 || !d1 || !w1) {
+  if (!h4?.signal || !d1?.signal || !w1?.signal) {
+
     return null;
   }
 
@@ -532,7 +545,9 @@ function render() {
       symbol,
       format(results["15m"]?.price),
       ...timeframes.map(
-        tf => signalText(results[tf]?.signal)
+        tf => results[tf]?.partial
+  ? "ANALYSE PARTIELLE"
+  : signalText(results[tf]?.signal)
       ),
       signalText(summary(results))
     ];
@@ -568,7 +583,8 @@ function render() {
 
   const values = analysis
     ? [
-        ["Signal", signalText(analysis.signal)],
+        ["Signal", analysis.partial ? "ANALYSE PARTIELLE" : signalText(analysis.signal)],
+      ["Historique", analysis.partial ? analysis.candlesAvailable + " bougies disponibles sur 210 nécessaires" : "Analyse complète"],
         ["Prix USDT", format(analysis.price)],
         ["RSI 14", format(analysis.rsi)],
         ["MACD histogramme",
@@ -626,7 +642,7 @@ async function refresh() {
 
         cache[symbol][timeframe] = result;
 
-        if (result) completed++;
+        if (result && !result.partial) completed++;
 
         render();
       }
