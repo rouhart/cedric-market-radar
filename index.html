@@ -1,3 +1,670 @@
-<!doctype html><html lang="fr"><head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cédric Market Radar V2</title><style>:root{color-scheme:dark;font-family:system-ui,Arial;background:#0b1423;color:#e9f2ff}body{margin:0}header{background:#12243a;padding:22px 5%;border-bottom:1px solid #33435b}h1{margin:0;color:#42ddb1;font-size:clamp(23px,4vw,35px)}main{max-width:1150px;margin:auto;padding:25px 16px}p,small{color:#a9bfd5}button{background:#29c99e;color:#061a21;border:0;border-radius:9px;padding:12px 18px;font-weight:bold;cursor:pointer}button:disabled{opacity:.5}.status{padding:12px 16px;background:#1b2c42;border-radius:9px;margin:16px 0}table{width:100%;border-collapse:collapse;background:#14243a;border-radius:12px;overflow:hidden}th,td{text-align:left;padding:14px 12px;border-bottom:1px solid #304057}th{color:#a9bfd5;font-size:12px}.up{color:#40dca3}.down{color:#ff8091}.muted{color:#a9bfd5}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:20px 0}.card{padding:18px;border:1px solid #304057;border-radius:12px;background:#14243a}.card b{display:block;font-size:25px;margin-top:8px}a{color:#73e5c4}@media(max-width:600px){th,td{padding:10px 5px;font-size:12px}}</style></head><body><header><h1>◈ CÉDRIC MARKET RADAR <span style="color:#fff">V2</span></h1><small>Tableau de bord personnel · Données crypto à la demande</small></header><main><h2>Vue des marchés</h2><p>Prix des cryptomonnaies en USD et variations sur 24 h. Les cours ne sont affichés que lorsqu'ils sont réellement récupérés.</p><button id="refresh" type="button">↻ Actualiser les cotations</button><div class="status" id="status" role="status" aria-live="polite">Connexion en attente…</div><div class="grid"><div class="card">BTC<b id="btc">—</b></div><div class="card">ETH<b id="eth">—</b></div><div class="card">Actifs crypto chargés<b id="count">0 / 10</b></div></div><table><thead><tr><th>Actif</th><th>Prix USD</th><th>24 h</th></tr></thead><tbody id="rows"></tbody></table><h2>Autres marchés</h2><div class="grid"><div class="card">S&P 500<b>Non connecté</b><small>Source de données à intégrer</small></div><div class="card">Or (XAU/USD)<b>Non connecté</b><small>Source de données à intégrer</small></div></div><h2>Analyse technique</h2><p>RSI, MACD, Volume Oscillator, EMA, FVG, BOS/CHoCH et UT Bot : <strong>non calculés dans cette V2</strong>. Aucun signal d'achat ou de vente n'est généré sans données vérifiées.</p><p><small>Source des cryptomonnaies : <a href="https://www.coingecko.com/" target="_blank" rel="noopener noreferrer">CoinGecko</a>. L'API publique peut limiter ou refuser les requêtes ; si elle échoue, les prix restent indisponibles. Cette page ne passe aucun ordre.</small></p></main><script>
-const assets=[['BTC','Bitcoin','bitcoin'],['ETH','Ethereum','ethereum'],['SOL','Solana','solana'],['LINK','Chainlink','chainlink'],['ONDO','Ondo','ondo-finance'],['TAO','Bittensor','bittensor'],['HYPE','Hyperliquid','hyperliquid'],['SUI','Sui','sui'],['INJ','Injective','injective-protocol'],['AVAX','Avalanche','avalanche-2']];const $=id=>document.getElementById(id);const money=n=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:n<1?5:2}).format(n)+' $';function draw(data={}){let count=0;$('rows').replaceChildren();for(const [sym,name,id] of assets){const obj=data[id],valid=obj&&Number.isFinite(obj.usd),pct=obj?.usd_24h_change;const tr=document.createElement('tr');for(const text of [sym+' · '+name,valid?money(obj.usd):'Indisponible',Number.isFinite(pct)?(pct>=0?'+':'')+pct.toFixed(2)+' %':'—']){const td=document.createElement('td');td.textContent=text;tr.append(td)}if(Number.isFinite(pct))tr.lastChild.className=pct>=0?'up':'down';$('rows').append(tr);if(valid)count++;if(sym==='BTC')$('btc').textContent=valid?money(obj.usd):'—';if(sym==='ETH')$('eth').textContent=valid?money(obj.usd):'—'}$('count').textContent=count+' / 10'}async function update(){const b=$('refresh');b.disabled=true;$('status').textContent='Récupération des cotations…';draw();try{const ids=assets.map(x=>x[2]).join(',');const url='https://api.coingecko.com/api/v3/simple/price?ids='+encodeURIComponent(ids)+'&vs_currencies=usd&include_24hr_change=true&include_last_updated_at=true';const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);const data=await res.json();draw(data);const loaded=assets.filter(x=>Number.isFinite(data[x[2]]?.usd)).length;if(!loaded)throw Error('Aucun cours reçu');$('status').textContent='Dernière récupération : '+new Date().toLocaleString('fr-FR')+' · '+loaded+'/10 cryptos. Les cours peuvent être différés.'}catch(err){$('status').textContent='Cotations indisponibles ('+err.message+'). Réessaie plus tard. Aucun ancien prix n’est présenté comme actuel.'}finally{b.disabled=false}}$('refresh').addEventListener('click',update);draw();update();
-</script></body></html>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cédric Market Radar V3</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #091525;
+  color: #eaf3ff;
+  font-family: Arial, sans-serif;
+}
+
+header {
+  background: #12243b;
+  padding: 25px;
+  border-bottom: 1px solid #345;
+}
+
+h1 {
+  color: #38d7ae;
+  margin: 0;
+}
+
+main {
+  max-width: 1400px;
+  margin: auto;
+  padding: 20px;
+}
+
+p, small { color: #a9c5e4; }
+
+section {
+  background: #15263d;
+  border: 1px solid #30445d;
+  border-radius: 14px;
+  padding: 18px;
+  margin: 18px 0;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+button, select {
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid #48647e;
+  font-size: 15px;
+}
+
+button {
+  background: #22bda0;
+  color: #06202a;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:disabled { opacity: 0.5; }
+
+select {
+  background: #1c3854;
+  color: white;
+}
+
+.scroll { overflow-x: auto; }
+
+table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+}
+
+th, td {
+  padding: 13px;
+  text-align: left;
+  border-bottom: 1px solid #30445d;
+}
+
+th { color: #9fc4e7; }
+
+.buy { color: #3be2ae; }
+.sell { color: #ff7086; }
+.wait { color: #ffc96d; }
+.muted { color: #a9c5e4; }
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit, minmax(200px, 1fr)
+  );
+  gap: 12px;
+}
+
+.card {
+  background: #1a3049;
+  padding: 16px;
+  border-radius: 10px;
+}
+
+.card strong {
+  display: block;
+  margin-top: 10px;
+  font-size: 19px;
+}
+
+#status {
+  background: #1b344d;
+  padding: 15px;
+  border-radius: 10px;
+  margin: 18px 0;
+}
+
+footer {
+  padding: 20px;
+  color: #a9c5e4;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>◇ CÉDRIC MARKET RADAR V3</h1>
+  <p>
+    Analyse technique multitimeframe
+    • Données de marché à la demande
+  </p>
+</header>
+
+<main>
+
+<section>
+  <h2>Tableau de bord</h2>
+
+  <div class="controls">
+
+    <button id="refresh">
+      ↻ Actualiser les analyses
+    </button>
+
+    <label>
+      Actualisation
+      <select id="frequency">
+        <option value="0">Manuelle</option>
+        <option value="300000">5 minutes</option>
+        <option value="900000">15 minutes</option>
+      </select>
+    </label>
+
+    <label>
+      Crypto
+      <select id="asset"></select>
+    </label>
+
+    <label>
+      Timeframe
+      <select id="tf">
+        <option value="15m">M15</option>
+        <option value="1h">H1</option>
+        <option value="4h">H4</option>
+        <option value="1d">D1</option>
+        <option value="1w">W1</option>
+      </select>
+    </label>
+
+  </div>
+
+  <div id="status" role="status">
+    Clique sur Actualiser les analyses.
+  </div>
+</section>
+
+<section>
+  <h2>Vue des marchés</h2>
+
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Crypto</th>
+          <th>Prix USDT</th>
+          <th>M15</th>
+          <th>H1</th>
+          <th>H4</th>
+          <th>D1</th>
+          <th>W1</th>
+          <th>Synthèse</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2 id="detailTitle">Analyse détaillée</h2>
+  <div id="detail" class="cards"></div>
+</section>
+
+<section>
+  <h2>Autres marchés</h2>
+
+  <div class="cards">
+    <div class="card">
+      <strong>S&P 500</strong>
+      <p>Non connecté</p>
+    </div>
+
+    <div class="card">
+      <strong>Or (XAU/USD)</strong>
+      <p>Non connecté</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Fiabilité des signaux</h2>
+
+  <p>
+    Les signaux sont calculés uniquement
+    sur des bougies clôturées.
+  </p>
+
+  <p>
+    Achat potentiel :
+    prix supérieur à EMA 200,
+    EMA 20 supérieure à EMA 50,
+    RSI entre 50 et 70,
+    histogramme MACD positif.
+  </p>
+
+  <p>
+    Vente potentielle :
+    prix inférieur à EMA 200,
+    EMA 20 inférieure à EMA 50,
+    RSI inférieur à 50,
+    histogramme MACD négatif.
+  </p>
+
+  <p>
+    Sinon : ATTENTE.
+    Les signaux ne constituent pas
+    des recommandations financières.
+  </p>
+</section>
+
+</main>
+
+<footer>
+  Cédric Market Radar V3
+  • Prototype expérimental
+  • Aucun ordre automatique
+</footer>
+
+<script>
+"use strict";
+
+const assets = [
+  "BTC", "ETH", "SOL", "LINK", "ONDO",
+  "TAO", "HYPE", "SUI", "INJ", "AVAX"
+];
+
+const timeframes = [
+  "15m", "1h", "4h", "1d", "1w"
+];
+
+const cache = {};
+let timer = null;
+let loading = false;
+
+const el = id => document.getElementById(id);
+
+el("asset").innerHTML = assets.map(
+  symbol => `<option>${symbol}</option>`
+).join("");
+
+function format(value) {
+  if (!Number.isFinite(value)) return "—";
+
+  return new Intl.NumberFormat("fr-FR", {
+    maximumFractionDigits: value < 1 ? 6 : 2
+  }).format(value);
+}
+
+function signalText(signal) {
+  if (signal === "buy") return "ACHAT potentiel";
+  if (signal === "sell") return "VENTE potentielle";
+  if (signal === "wait") return "ATTENTE";
+  return "Indisponible";
+}
+
+function signalClass(signal) {
+  if (signal === "buy") return "buy";
+  if (signal === "sell") return "sell";
+  if (signal === "wait") return "wait";
+  return "muted";
+}
+
+function ema(values, period) {
+  const alpha = 2 / (period + 1);
+  let previous = values[0];
+
+  return values.map((value, index) => {
+    if (index === 0) return previous;
+
+    previous =
+      value * alpha +
+      previous * (1 - alpha);
+
+    return previous;
+  });
+}
+
+function average(values) {
+  return values.reduce((a, b) => a + b, 0)
+    / values.length;
+}
+
+function analyze(candles) {
+  if (candles.length < 210) return null;
+
+  const closes = candles.map(c => c.close);
+
+  const ema20 = ema(closes, 20);
+  const ema50 = ema(closes, 50);
+  const ema200 = ema(closes, 200);
+
+  const changes = closes.slice(1).map(
+    (value, i) => value - closes[i]
+  );
+
+  const gains = ema(
+    changes.map(x => Math.max(0, x)), 14
+  );
+
+  const losses = ema(
+    changes.map(x => Math.max(0, -x)), 14
+  );
+
+  const gain = gains.at(-1);
+  const loss = losses.at(-1);
+
+  const rsi = loss === 0
+    ? (gain === 0 ? 50 : 100)
+    : 100 - 100 / (1 + gain / loss);
+
+  const fast = ema(closes, 12);
+  const slow = ema(closes, 26);
+
+  const macd = fast.map(
+    (value, i) => value - slow[i]
+  );
+
+  const macdSignal = ema(macd, 9);
+
+  const histogram =
+    macd.at(-1) - macdSignal.at(-1);
+
+  const trueRanges = candles.map((c, i) => {
+    if (i === 0) return c.high - c.low;
+
+    const previous = candles[i - 1].close;
+
+    return Math.max(
+      c.high - c.low,
+      Math.abs(c.high - previous),
+      Math.abs(c.low - previous)
+    );
+  });
+
+  const atr = ema(trueRanges, 14).at(-1);
+
+  const recentVolumes = candles
+    .slice(-20)
+    .map(c => c.volume);
+
+  const meanVolume = average(recentVolumes);
+
+  const relativeVolume = meanVolume > 0
+    ? candles.at(-1).volume / meanVolume
+    : null;
+
+  const price = closes.at(-1);
+
+  const bullish =
+    price > ema200.at(-1) &&
+    ema20.at(-1) > ema50.at(-1) &&
+    rsi >= 50 &&
+    rsi < 70 &&
+    histogram > 0;
+
+  const bearish =
+    price < ema200.at(-1) &&
+    ema20.at(-1) < ema50.at(-1) &&
+    rsi < 50 &&
+    histogram < 0;
+
+  const signal = bullish
+    ? "buy"
+    : bearish
+      ? "sell"
+      : "wait";
+
+  return {
+    price,
+    rsi,
+    histogram,
+    atr,
+    relativeVolume,
+    ema20: ema20.at(-1),
+    ema50: ema50.at(-1),
+    ema200: ema200.at(-1),
+    signal,
+    time: candles.at(-1).time
+  };
+}
+
+async function fetchCandles(symbol, timeframe) {
+  const hosts = [
+    "https://data-api.binance.vision",
+    "https://api.binance.com"
+  ];
+
+  for (const host of hosts) {
+    try {
+      const url =
+        `${host}/api/v3/klines?symbol=` +
+        `${symbol}USDT&interval=${timeframe}` +
+        `&limit=300`;
+
+      const controller = new AbortController();
+
+      const timeout = setTimeout(
+        () => controller.abort(), 12000
+      );
+
+      let response;
+
+      try {
+        response = await fetch(url, {
+          signal: controller.signal,
+          cache: "no-store"
+        });
+      } finally {
+        clearTimeout(timeout);
+      }
+
+      if (!response.ok) {
+        throw new Error("HTTP " + response.status);
+      }
+
+      const data = await response.json();
+
+      if (!Array.isArray(data)) {
+        throw new Error("Réponse invalide");
+      }
+
+      const now = Date.now();
+
+      const candles = data
+        .filter(row => Number(row[6]) < now)
+        .map(row => ({
+          time: Number(row[6]),
+          high: Number(row[2]),
+          low: Number(row[3]),
+          close: Number(row[4]),
+          volume: Number(row[5])
+        }))
+        .filter(c =>
+          Object.values(c).every(Number.isFinite)
+        );
+
+      if (candles.length < 210) {
+        throw new Error("Historique insuffisant");
+      }
+
+      return analyze(candles);
+
+    } catch (error) {
+      console.warn(symbol, timeframe, error);
+    }
+  }
+
+  return null;
+}
+
+function summary(results) {
+  const h4 = results["4h"];
+  const d1 = results["1d"];
+  const w1 = results["1w"];
+
+  if (!h4 || !d1 || !w1) {
+    return null;
+  }
+
+  if (
+    h4.signal === "buy" &&
+    d1.signal === "buy" &&
+    w1.signal === "buy"
+  ) {
+    return "buy";
+  }
+
+  if (
+    h4.signal === "sell" &&
+    d1.signal === "sell" &&
+    w1.signal === "sell"
+  ) {
+    return "sell";
+  }
+
+  return "wait";
+}
+
+function render() {
+  const tbody = el("rows");
+  tbody.replaceChildren();
+
+  for (const symbol of assets) {
+    const results = cache[symbol] || {};
+    const row = document.createElement("tr");
+
+    const values = [
+      symbol,
+      format(results["15m"]?.price),
+      ...timeframes.map(
+        tf => signalText(results[tf]?.signal)
+      ),
+      signalText(summary(results))
+    ];
+
+    values.forEach((value, index) => {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+
+      if (index >= 2) {
+        const signal = index === 7
+          ? summary(results)
+          : results[timeframes[index - 2]]?.signal;
+
+        cell.className = signalClass(signal);
+      }
+
+      row.appendChild(cell);
+    });
+
+    tbody.appendChild(row);
+  }
+
+  const symbol = el("asset").value;
+  const timeframe = el("tf").value;
+
+  const analysis = cache[symbol]?.[timeframe];
+
+  el("detailTitle").textContent =
+    `${symbol} • ${timeframe.toUpperCase()}`;
+
+  const detail = el("detail");
+  detail.replaceChildren();
+
+  const values = analysis
+    ? [
+        ["Signal", signalText(analysis.signal)],
+        ["Prix USDT", format(analysis.price)],
+        ["RSI 14", format(analysis.rsi)],
+        ["MACD histogramme",
+          format(analysis.histogram)],
+        ["EMA 20", format(analysis.ema20)],
+        ["EMA 50", format(analysis.ema50)],
+        ["EMA 200", format(analysis.ema200)],
+        ["ATR 14", format(analysis.atr)],
+        ["Volume relatif",
+          analysis.relativeVolume === null
+            ? "Indisponible"
+            : format(analysis.relativeVolume) + " ×"],
+        ["Dernière bougie clôturée",
+          new Date(analysis.time).toLocaleString("fr-FR")]
+      ]
+    : [
+        ["Données", "Indisponibles"]
+      ];
+
+  values.forEach(([title, value]) => {
+    const card = document.createElement("div");
+    card.className = "card";
+
+    const caption = document.createElement("small");
+    caption.textContent = title;
+
+    const result = document.createElement("strong");
+    result.textContent = value;
+
+    card.append(caption, result);
+    detail.appendChild(card);
+  });
+}
+
+async function refresh() {
+  if (loading) return;
+
+  loading = true;
+  el("refresh").disabled = true;
+
+  let completed = 0;
+
+  try {
+    for (const symbol of assets) {
+      cache[symbol] = {};
+
+      for (const timeframe of timeframes) {
+        el("status").textContent =
+          `Analyse ${symbol} ${timeframe} : ` +
+          `${completed}/50 disponibles`;
+
+        const result = await fetchCandles(
+          symbol, timeframe
+        );
+
+        cache[symbol][timeframe] = result;
+
+        if (result) completed++;
+
+        render();
+      }
+    }
+
+    el("status").textContent =
+      `Dernière actualisation : ` +
+      new Date().toLocaleString("fr-FR") +
+      ` • ${completed}/50 analyses disponibles.`;
+
+  } finally {
+    loading = false;
+    el("refresh").disabled = false;
+  }
+}
+
+function configureTimer() {
+  if (timer) clearInterval(timer);
+
+  const delay = Number(el("frequency").value);
+
+  if (delay > 0) {
+    timer = setInterval(refresh, delay);
+  }
+}
+
+el("refresh").addEventListener("click", refresh);
+el("asset").addEventListener("change", render);
+el("tf").addEventListener("change", render);
+
+el("frequency").addEventListener(
+  "change", configureTimer
+);
+
+render();
+</script>
+
+</body>
+</html>
+
+
