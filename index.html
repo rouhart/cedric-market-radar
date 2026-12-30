@@ -577,7 +577,24 @@ function summary(results) {
   return "wait";
 }
 
+function timeframeScore(results) {
+  const periods = ["4h", "1d", "1w"];
 
+  // Ne pas pénaliser les historiques incomplets
+  if (periods.some(tf =>
+    !results[tf] || results[tf].partial
+  )) {
+    return null;
+  }
+
+  const bullishCount = periods.filter(tf =>
+    ["buy", "strong_buy"].includes(results[tf].signal)
+  ).length;
+
+  if (bullishCount === 3) return 20;
+  if (bullishCount === 2) return 10;
+  return 0;
+}
 function render() {
   const tbody = el("rows");
   tbody.replaceChildren();
@@ -622,7 +639,10 @@ const groupDot =
   const timeframe = el("tf").value;
 
   const analysis = cache[symbol]?.[timeframe];
-
+const multiScore = timeframeScore(cache[symbol] || {});
+  const opportunityScore =
+  analysis?.technicalScore == null || multiScore === null
+    ? null : analysis.technicalScore + multiScore;
   el("detailTitle").textContent =
     `${symbol} • ${timeframe.toUpperCase()}`;
 
@@ -635,6 +655,7 @@ const groupDot =
       ["Historique", analysis.partial ? analysis.candlesAvailable + " bougies disponibles sur 210 nécessaires" : "Analyse complète"],
         ["Prix USDT", format(analysis.price)],
         ["RSI 14", format(analysis.rsi)],
+      ["Score opportunité", opportunityScore === null ? "Indisponible" : `${opportunityScore}/100`],
       ["Score technique", analysis.technicalScore == null ? "Indisponible" : `${analysis.technicalScore}/80`],
         ["MACD histogramme",
           format(analysis.histogram)],
