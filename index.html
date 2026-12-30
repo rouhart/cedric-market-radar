@@ -649,7 +649,7 @@ async function refresh() {
       for (const timeframe of timeframes) {
         el("status").textContent =
           `Analyse ${symbol} ${timeframe} : ` +
-          `${completed}/50 disponibles`;
+          `${completed}/105 disponibles`;
 
         const result = await fetchCandles(
           symbol, timeframe
