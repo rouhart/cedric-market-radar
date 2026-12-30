@@ -440,6 +440,24 @@ const signal = bullish
   : bearish
     ? (volumeConfirmed ? "strong_sell" : "sell")
     : "wait";
+  // Score technique provisoire sur 80 points
+let technicalScore = 0;
+
+// Tendance EMA : 25 points
+if (price > ema200.at(-1)) technicalScore += 10;
+if (ema20.at(-1) > ema50.at(-1)) technicalScore += 15;
+
+// RSI : 20 points
+if (rsi >= 50 && rsi < 70) technicalScore += 20;
+
+// MACD : 20 points
+if (histogram > 0) technicalScore += 20;
+
+// Volume : 15 points
+if (relativeVolume !== null) {
+  if (relativeVolume >= 1.5) technicalScore += 15;
+  else if (relativeVolume >= 1) technicalScore += 8;
+}
 
   return {
     price,
@@ -447,6 +465,7 @@ const signal = bullish
     histogram,
     atr,
     relativeVolume,
+      technicalScore,
     ema20: ema20.at(-1),
     ema50: ema50.at(-1),
     ema200: ema200.at(-1),
@@ -616,6 +635,7 @@ const groupDot =
       ["Historique", analysis.partial ? analysis.candlesAvailable + " bougies disponibles sur 210 nécessaires" : "Analyse complète"],
         ["Prix USDT", format(analysis.price)],
         ["RSI 14", format(analysis.rsi)],
+      ["Score technique", analysis.technicalScore == null ? "Indisponible" : `${analysis.technicalScore}/80`],
         ["MACD histogramme",
           format(analysis.histogram)],
         ["EMA 20", format(analysis.ema20)],
