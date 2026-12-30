@@ -197,6 +197,11 @@ footer {
       </thead>
       <tbody id="rows"></tbody>
     </table>
+   <div style="margin-top:12px; padding:10px; font-size:14px; color:#eaf3ff;">
+  🔴 Pilier &nbsp;&nbsp;
+  🟢 Fort potentiel &nbsp;&nbsp;
+  🟠 Spéculatif
+</div> 
   </div>
 </section>
 
@@ -547,9 +552,12 @@ function render() {
   for (const symbol of assets) {
     const results = cache[symbol] || {};
     const row = document.createElement("tr");
-
+const groupDot =
+  ["BTC", "ETH", "SOL", "LINK", "AAVE"].includes(symbol) ? "🔴" :
+  ["HYPE", "SUI", "ONDO", "NEAR", "RENDER", "TAO", "MORPHO"].includes(symbol) ? "🟢" :
+  "🟠";
     const values = [
-      symbol,
+    `${groupDot} ${symbol}`,
       format(results["15m"]?.price),
       ...timeframes.map(
         tf => results[tf]?.partial
