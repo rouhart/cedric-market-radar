@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="fr">
-<head>
+<head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cédric Market Radar V4</title>
+<title>Cédric Market Radar V5</title>
 
 <style>
 * { box-sizing: border-box; }
@@ -128,7 +128,7 @@ footer {
 <body>
 
 <header>
-  <h1>◇ CÉDRIC MARKET RADAR V4</h1>
+  <h1>◇ CÉDRIC MARKET RADAR V5</h1>
   <p>
     Analyse technique multitimeframe
     • Données de marché à la demande
@@ -260,7 +260,7 @@ footer {
 </main>
 
 <footer>
-  Cédric Market Radar V4
+  Cédric Market Radar V5
   • Prototype expérimental
   • Aucun ordre automatique
 </footer>
@@ -577,6 +577,30 @@ function summary(results) {
   return "wait";
 }
 
+  // V5 : une synthèse provisoire n'est jamais un signal confirmé.
+  // Elle exige au moins deux périodes complètes parmi H4, D1 et W1.
+  function synthesisInfo(results) {
+    const periods = ["4h", "1d", "1w"];
+    const valid = periods.filter(tf =>
+      results[tf] && !results[tf].partial && results[tf].signal
+    );
+    if (valid.length === 3) {
+      return { text: signalText(summary(results)), provisional: false,
+        count: 3 };
+    }
+    if (valid.length < 2) {
+      return { text: "SYNTHÈSE INCOMPLÈTE", provisional: true,
+        count: valid.length };
+    }
+    const signals = valid.map(tf => results[tf].signal);
+    const buys = signals.every(s => ["buy", "strong_buy"].includes(s));
+    const sells = signals.every(s => ["sell", "strong_sell"].includes(s));
+    // Ne pas utiliser le mot CONFIRMÉ pour des périodes manquantes.
+    const text = buys ? "ACHAT potentiel" :
+      sells ? "VENTE potentielle" : "ATTENTE";
+    return { text: text + " (PROVISOIRE " + valid.length + "/3)",
+      provisional: true, count: valid.length };
+  }
 function timeframeScore(results) {
   const periods = ["4h", "1d", "1w"];
 
@@ -614,7 +638,7 @@ const groupDot =
   ? "ANALYSE PARTIELLE"
   : signalText(results[tf]?.signal)
       ),
-      signalText(summary(results))
+        synthesisInfo(results).text
     ];
 
     values.forEach((value, index) => {
@@ -622,8 +646,8 @@ const groupDot =
       cell.textContent = value;
 
       if (index >= 2) {
-        const signal = index === 7
-          ? summary(results)
+          const signal = index === 7
+            ? (synthesisInfo(results).provisional ? null : summary(results))
           : results[timeframes[index - 2]]?.signal;
 
         cell.className = signalClass(signal);
@@ -651,7 +675,8 @@ const multiScore = timeframeScore(cache[symbol] || {});
 
   const values = analysis
     ? [
-        ["Signal", analysis.partial ? "ANALYSE PARTIELLE" : signalText(analysis.signal)],
+          ["Signal", analysis.partial ? "ANALYSE PARTIELLE" : signalText(analysis.signal)],
+          ["Synthèse H4/D1/W1", synthesisInfo(cache[symbol] || {}).text],
       ["Historique", analysis.partial ? analysis.candlesAvailable + " bougies disponibles sur 210 nécessaires" : "Analyse complète"],
         ["Prix USDT", format(analysis.price)],
         ["RSI 14", format(analysis.rsi)],
