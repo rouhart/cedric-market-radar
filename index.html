@@ -303,14 +303,18 @@ function format(value) {
 }
 
 function signalText(signal) {
+  if (signal === "strong_buy") return "ACHAT CONFIRMÉ";
   if (signal === "buy") return "ACHAT potentiel";
+  if (signal === "strong_sell") return "VENTE CONFIRMÉE";
   if (signal === "sell") return "VENTE potentielle";
   if (signal === "wait") return "ATTENTE";
   return "Indisponible";
 }
 
 function signalClass(signal) {
+  if (signal === "strong_buy") return "buy";
   if (signal === "buy") return "buy";
+  if (signal === "strong_sell") return "sell";
   if (signal === "sell") return "sell";
   if (signal === "wait") return "wait";
   return "muted";
@@ -427,11 +431,15 @@ function analyze(candles) {
     rsi < 50 &&
     histogram < 0;
 
-  const signal = bullish
-    ? "buy"
-    : bearish
-      ? "sell"
-      : "wait";
+const volumeConfirmed =
+  relativeVolume !== null &&
+  relativeVolume >= 1.5;
+
+const signal = bullish
+  ? (volumeConfirmed ? "strong_buy" : "buy")
+  : bearish
+    ? (volumeConfirmed ? "strong_sell" : "sell")
+    : "wait";
 
   return {
     price,
@@ -522,28 +530,34 @@ function summary(results) {
   const w1 = results["1w"];
 
   if (!h4?.signal || !d1?.signal || !w1?.signal) {
-
     return null;
   }
 
-  if (
-    h4.signal === "buy" &&
-    d1.signal === "buy" &&
-    w1.signal === "buy"
-  ) {
-    return "buy";
+  const signals = [h4.signal, d1.signal, w1.signal];
+
+  const bullish = signals.every(s =>
+    s === "buy" || s === "strong_buy"
+  );
+
+  const bearish = signals.every(s =>
+    s === "sell" || s === "strong_sell"
+  );
+
+  if (bullish) {
+    return signals.every(s => s === "strong_buy")
+      ? "strong_buy"
+      : "buy";
   }
 
-  if (
-    h4.signal === "sell" &&
-    d1.signal === "sell" &&
-    w1.signal === "sell"
-  ) {
-    return "sell";
+  if (bearish) {
+    return signals.every(s => s === "strong_sell")
+      ? "strong_sell"
+      : "sell";
   }
 
   return "wait";
 }
+
 
 function render() {
   const tbody = el("rows");
